@@ -9,6 +9,8 @@ contracts/skill-format.md) and the rules Nota itself applies when it installs a 
   version, author, license (CC-BY-4.0 or CC0-1.0), tags, targets matching the kind;
 - files: SKILL.md present, only .md / .json / .txt, no hidden files or links, each file
   <= 256 KB and the skill <= 1 MB;
+- versions: with --changed-from, a skill whose files changed needs a new version, because
+  a published archive is never replaced;
 - names: every backticked device reference in a genre, plug-in or workflow skill
   (`nota-phaser`, `nota-phaser.stages`, `nota-eq-8.band[2].gainDb`, `nota-valve.Gain`)
   resolves against devices/<id>/profile.json; device skills' own names resolve against
@@ -365,6 +367,41 @@ def changed_paths(ref):
     return [p for p in out.stdout.splitlines() if p]
 
 
+def version_at(ref, path):
+    """The version in SKILL.md at <ref>, or None when the skill is new."""
+    out = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    if out.returncode != 0:
+        return None
+    header, _ = split_front_matter(out.stdout)
+    try:
+        return read_front_matter(header or []).get("version")
+    except ValueError:
+        return None
+
+
+def check_versions(ref):
+    """A published archive is never replaced, so changed files need a new version."""
+    errors, seen = [], set()
+    for p in changed_paths(ref):
+        parts = p.split("/")
+        if len(parts) < 3 or parts[0] not in KINDS or (parts[0], parts[1]) in seen:
+            continue
+        seen.add((parts[0], parts[1]))
+        skill = os.path.join(ROOT, parts[0], parts[1], "SKILL.md")
+        old = version_at(ref, f"{parts[0]}/{parts[1]}/SKILL.md")
+        if old is None or not os.path.isfile(skill):
+            continue
+        with open(skill, encoding="utf-8") as f:
+            header, _ = split_front_matter(f.read())
+        try:
+            new = read_front_matter(header or []).get("version")
+        except ValueError:
+            continue
+        if new == old:
+            errors.append(f"{parts[0]}/{parts[1]}: files changed, so the version must change from {old}")
+    return errors
+
+
 def main(argv):
     allow_devices = "--allow-devices" in argv
     ref = argv[argv.index("--changed-from") + 1] if "--changed-from" in argv else None
@@ -374,6 +411,10 @@ def main(argv):
         touched = [p for p in changed_paths(ref) if p.startswith("devices/")]
         if touched:
             print(f"devices/: written by Nota's release job only; this change edits {', '.join(touched[:5])}")
+            failures += 1
+    if ref:
+        for error in check_versions(ref):
+            print(error)
             failures += 1
     profiles = load_profiles()
     count = 0

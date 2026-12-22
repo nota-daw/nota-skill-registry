@@ -1,0 +1,41 @@
+# Builds index.json and one zip per skill version from main, and publishes them:
+#   index    https://nota-daw.github.io/nota-skill-registry/index.json   (what Nota reads)
+#   archives the "skills" release, one asset per <id>-<version>.zip, never replaced
+# One-time setup: Settings → Pages → Source: "GitHub Actions".
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # upload release assets
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the index and upload new archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/publish.py build --out dist --release skills
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

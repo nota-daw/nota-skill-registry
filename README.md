@@ -10,11 +10,25 @@ no code, no audio, no plug-in binaries.
 | `devices/` | device | How to use each built-in Nota device, plus `profile.json` with the names the device takes. **Published by Nota's release job; do not edit by hand.** |
 | `genres/` | genre | How to write a genre with Nota's built-in devices: tempo and feel, form, drums, bass and harmony, palette, arrangement, mix and loudness targets |
 | `plugins/` | plugin | How to use a hosted plug-in, with an adapter profile that names its controls |
-| `workflow/` | workflow | Production workflows: gain staging, mixing order, mastering |
+| `workflow/` | workflow | Production workflows: gain staging, mixing order, bus processing, mastering, stems |
 
 Nota ships its device skills built in. It lists, searches and reads skills with the MCP tools
 `list_skills`, `search_skills` and `get_skill`; installing skills from this registry comes
 with a later Nota release.
+
+## Publishing
+
+The `publish` workflow runs on `main` only. It builds one zip per skill version and uploads it
+to the `skills` release, then publishes the index Nota reads:
+
+```
+https://nota-daw.github.io/nota-skill-registry/index.json
+```
+
+Each index entry carries the skill's kind, version, title, summary, tags, targets, licence,
+author, and the archive's URL, size and sha256. A published archive is never replaced, so
+**a change to a skill needs a new `version`**; the check enforces it on pull requests.
+`python3 tools/publish.py build --out dist` builds the same index and archives locally.
 
 ## Format
 
@@ -52,8 +66,9 @@ example Nota Volt, Nota Rhythm) are named in plain text.
 
 `python3 tools/check.py` validates every skill: the front matter, licence and author, the
 allowed files (`.md`, `.json`, `.txt`; no hidden files or links; 256 KB per file, 1 MB per
-skill), the names above, the sections a genre skill needs, and plug-in control names against
-`adapter.json`. `python3 tools/test_check.py` tests the check itself. The `check` workflow runs
+skill), the names above, the sections a genre skill needs, plug-in control names against
+`adapter.json` (quoted as `` `control: Filter 1 Freq` ``), and that a changed skill has a new
+version. `python3 tools/test_check.py` tests the check itself. The `check` workflow runs
 both on every pull request.
 
 ## Contributing

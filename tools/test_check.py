@@ -60,7 +60,39 @@ CASES = [
     ("no front matter", lambda t, f: "# Deep House\n", "front matter"),
 ]
 
+def git(root, *args):
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, check=True, capture_output=True)
+
+
+def version_case(name, bump, expect):
+    """A changed skill needs a new version: commit a base, change the skill, check from the base."""
+    with tempfile.TemporaryDirectory() as root:
+        shutil.copytree(os.path.join(ROOT, "devices"), os.path.join(root, "devices"))
+        folder = os.path.join(root, "genres", "deep-house")
+        os.makedirs(folder)
+        shutil.copy(GENRE, folder)
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", "base")
+        path = os.path.join(folder, "SKILL.md")
+        with open(path, encoding="utf-8") as f:
+            text = f.read() + "\nOne more line.\n"
+        if bump:
+            text = text.replace("version: 1.0.0", "version: 1.0.1")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        git(root, "commit", "-q", "-am", "change")
+        env = dict(os.environ, NOTA_REGISTRY_ROOT=root)
+        out = subprocess.run([sys.executable, os.path.join(HERE, "check.py"), "--changed-from", "HEAD~1"],
+                             env=env, capture_output=True, text=True)
+        ok = (out.returncode == 0) if expect is None else (out.returncode == 1 and expect in out.stdout)
+        print(("PASS" if ok else "FAIL"), name, "" if ok else "\n" + out.stdout)
+        return ok
+
+
 if __name__ == "__main__":
     results = [case(*c) for c in CASES]
+    results.append(version_case("changed skill keeps its version", False, "the version must change"))
+    results.append(version_case("changed skill with a new version passes", True, None))
     print(f"{sum(results)}/{len(results)} passed")
     sys.exit(0 if all(results) else 1)
