@@ -101,11 +101,11 @@
     "Pitch Bend",
     "Bend Range",
     "Mod Wheel",
-    "Wheel \u001a LFO",
-    "Wheel \u001a Cutoff",
+    "Wheel → LFO",
+    "Wheel → Cutoff",
     "Sustain Pedal",
-    "Pressure \u001a Cutoff",
-    "Pressure \u001a Level",
+    "Pressure → Cutoff",
+    "Pressure → Level",
     "MPE Slide",
     "Filter Attack",
     "Filter Decay",
@@ -113,9 +113,9 @@
     "Filter Release",
     "Filter Slope",
     "Filter Notch",
-    "Vel \u001a Cutoff",
-    "Vel \u001a Start",
+    "Vel → Cutoff",
+    "Vel → Start",
     "Random Start"
   ],
-  "nota": "3cabbed9"
+  "nota": "0.65.1"
 }
